@@ -840,14 +840,13 @@ function burst(el,label,big){if(!el||calm)return;const r=el.getBoundingClientRec
  for(let i=0;i<14;i++){const d=document.createElement('i');d.className='pt';const a=Math.random()*Math.PI*2,s=50+Math.random()*80;d.style.cssText=`left:${x}px;top:${y}px;background:${cs[i%4]};--dx:${Math.cos(a)*s}px;--dy:${Math.sin(a)*s-30}px`;document.body.appendChild(d);setTimeout(()=>d.remove(),800)}
  if(label){const f=document.createElement('div');f.className='fx'+(big?' big':'');f.textContent=label;f.style.left=x+'px';f.style.top=(y-10)+'px';document.body.appendChild(f);setTimeout(()=>f.remove(),950)}}
 let timer=null,back=null,cur='sci',sel=null,Q=null,T=null,MM=null,OO=null,D=null;
-let LV=0,HP=0,ign=0;
+/* 뒤로 가기: 터치할 때마다 기록을 1칸씩 저장해 두고(안드로이드는 터치 없이 만든 기록을 건너뜀), 뒤로 버튼은 그 기록을 1칸씩 씀 */
+let LV=0,HP=0,MAXD=0,FLOOR=0,ign=0,exitArm=false,exitT=null;const SP=2;
 const act=()=>!navigator.userActivation||navigator.userActivation.isActive;
-function hsync(){const T=LV+1;try{
- if(HP>T){ign++;history.go(T-HP);HP=T}
- else if(HP<T&&act()){while(HP<T){HP++;history.pushState({d:HP},'')}}}catch(e){}}
+function hgo(n){if(!n)return;ign++;try{history.go(n)}catch(e){ign--}}
 function go(title,html,b){clearInterval(timer);timer=null;ttl.textContent=title;app.innerHTML=html;back=b||null;backB.style.visibility=b?'visible':'hidden';hud();window.scrollTo(0,0);
- LV=!b?0:b===home?1:(b===matchMenu||b===orderMenu)?3:2;hsync()}
-backB.onclick=()=>{if(back)back()};
+ LV=!b?0:b===home?1:(b===matchMenu||b===orderMenu)?3:2}
+backB.onclick=()=>{if(!back)return;if(HP>FLOOR)history.back();else back()};
 const units=()=>[...sel.set];
 const pool=()=>IT.filter(i=>sel.set.has(i.u));
 
@@ -1027,13 +1026,21 @@ const A={
 app.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el||el.disabled)return;const f=A[el.dataset.a];if(f){e.preventDefault();f(el.dataset.v,el)}});
 document.addEventListener('keydown',e=>{if(T&&timer&&(e.key==='o'||e.key==='O'))tox('1');else if(T&&timer&&(e.key==='x'||e.key==='X'))tox('0')});
 home();
+try{history.replaceState({d:0},'');history.pushState({d:1},'');HP=MAXD=FLOOR=1}catch(e){}
 addEventListener('popstate',e=>{
- if(ign>0){ign--;return}
  HP=(e.state&&e.state.d)||0;
- if(back){back();return}
- toast('뒤로 버튼을 한 번 더 누르면 종료돼');
+ if(ign>0){ign--;return}
+ if(LV>0){if(back)back();if(LV===0&&HP<=FLOOR&&MAXD>HP)hgo(1);return}
+ if(exitArm)return;
+ exitArm=true;toast('2초 안에 한 번 더 누르면 종료돼');
+ if(HP>FLOOR)hgo(FLOOR-HP);
+ clearTimeout(exitT);exitT=setTimeout(()=>{exitArm=false;if(LV===0&&HP<=FLOOR&&MAXD>HP)hgo(1)},2000);
 });
-document.addEventListener('click',hsync,true);
+document.addEventListener('click',()=>{
+ if(exitArm){exitArm=false;clearTimeout(exitT)}
+ if(!act())return;
+ if(HP-FLOOR<LV+2+SP){try{history.pushState({d:HP+1},'');HP++;MAXD=HP}catch(e){}}
+},true);
 try{if('serviceWorker' in navigator&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
 </script>
