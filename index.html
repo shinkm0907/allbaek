@@ -94,11 +94,25 @@ input.in,textarea.in{font-family:inherit;resize:vertical;width:100%;font-size:16
 .hearts{font-size:20px;color:var(--bad);letter-spacing:2px}
 .ta{font:400 64px/1 'Black Han Sans',sans-serif;text-align:center;color:var(--red)}
 .note{font-size:13px;color:var(--mute)}
+#qc.okflash{animation:okg .6s ease-out}#qc.badflash{animation:sh .35s,badg .6s ease-out}
+@keyframes okg{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 70%,transparent)}100%{box-shadow:0 0 0 18px transparent}}
+@keyframes badg{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--bad) 70%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
+.fb{animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{0%{transform:scale(.92);opacity:0}100%{transform:scale(1);opacity:1}}
+.opt.right{animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.pt{position:fixed;width:9px;height:9px;border-radius:2px;pointer-events:none;z-index:20;animation:pt .75s ease-out forwards}
+@keyframes pt{to{transform:translate(var(--dx),var(--dy)) rotate(220deg);opacity:0}}
+.fx{position:fixed;font-weight:800;font-size:20px;color:var(--ok);pointer-events:none;z-index:21;animation:fx .9s ease-out forwards;white-space:nowrap;transform:translateX(-50%)}
+.fx.big{font:400 30px 'Black Han Sans',sans-serif;color:var(--red)}
+@keyframes fx{0%{opacity:0;translate:0 8px}20%{opacity:1}100%{opacity:0;translate:0 -46px}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);font-size:14px;padding:9px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:.25s;z-index:30;white-space:nowrap}
+.toast.on{opacity:.92;transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 <header class="top"><button class="back" id="back" aria-label="뒤로">‹</button><h1 id="ttl">올백 작전</h1><span class="xp" id="xp">Lv.1</span></header>
+<div class="toast" id="toast" role="status"></div>
 <main id="app"><p class="sub">불러오는 중…</p></main>
 <script>
 {
@@ -818,6 +832,13 @@ const wrongs=us=>IT.filter(i=>us.includes(i.u)&&S.b[i.id]&&S.b[i.id].r);
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const hud=()=>{xpEl.textContent='Lv.'+(Math.floor(S.xp/300)+1)+' · '+S.xp+'XP'};
 
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1900)}
+function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+function flash(el,ok){if(!el)return;el.classList.remove('okflash','badflash');void el.offsetWidth;el.classList.add(ok?'okflash':'badflash')}
+function burst(el,label,big){if(!el||calm)return;const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=Math.max(70,r.top+24);const cs=['#ff4f45','#ffcc2e','#14a06a','#3a6df0'];
+ for(let i=0;i<14;i++){const d=document.createElement('i');d.className='pt';const a=Math.random()*Math.PI*2,s=50+Math.random()*80;d.style.cssText=`left:${x}px;top:${y}px;background:${cs[i%4]};--dx:${Math.cos(a)*s}px;--dy:${Math.sin(a)*s-30}px`;document.body.appendChild(d);setTimeout(()=>d.remove(),800)}
+ if(label){const f=document.createElement('div');f.className='fx'+(big?' big':'');f.textContent=label;f.style.left=x+'px';f.style.top=(y-10)+'px';document.body.appendChild(f);setTimeout(()=>f.remove(),950)}}
 let timer=null,back=null,cur='sci',sel=null,Q=null,T=null,MM=null,OO=null,D=null;
 function go(title,html,b){clearInterval(timer);timer=null;ttl.textContent=title;app.innerHTML=html;back=b||null;backB.style.visibility=b?'visible':'hidden';hud();window.scrollTo(0,0)}
 backB.onclick=()=>{if(back)back()};
@@ -899,7 +920,8 @@ function judge(ok){
  const end=Q.mode==='boss'?(Q.hp<=0||Q.hearts<=0):Q.i+1>=Q.list.length;
  $('#fb').innerHTML=`<div class="fb ${ok?'ok':'bad'}"><b>${ok?(Q.combo>2?Q.combo+' 콤보!':'정답!'):'아쉽다!'}</b>${grad?' · 오답노트 졸업!':''}<div>${it.t==='w'?'모범 답안':'정답'}: <b>${esc(ans(it))}</b></div>${it.x?`<div class="x">${esc(it.x)}</div>`:''}${!ok&&(it.t==='b'||it.t==='w')?'<button class="btn g" data-a="accept">내 답도 맞아 (인정)</button>':''}<button class="btn r" data-a="next">${end?'결과 보기':'다음 →'}</button></div>`;
  if(Q.mode==='boss'){const hp=document.querySelector('.hp');if(hp){hp.querySelector('.bar i').style.width=Math.max(0,Q.hp/150*100)+'%';hp.querySelector('.hearts').innerHTML='♥'.repeat(Math.max(0,Q.hearts))+`<span style="opacity:.25">${'♥'.repeat(3-Math.max(0,Q.hearts))}</span>`}}
- hud();$('#fb').scrollIntoView({behavior:'smooth',block:'nearest'})}
+ hud();flash($('#qc'),ok);buzz(ok?15:[60,50,60]);if(ok)burst($('#qc'),Q.combo>2?Q.combo+' 콤보!':'+'+Q.lastGain+'XP',Q.combo>2);
+ $('#fb').scrollIntoView({behavior:'smooth',block:'nearest'})}
 function result(){
  const n=Q.list.length,p=Math.round(Q.ok/n*100),uw=[...new Set(Q.wr)];
  const msg=p===100?'올백 감각 완벽해!':p>=90?'거의 다 왔어. 틀린 것만 한 번 더!':p>=70?'괜찮아. 오답노트로 빈틈 메우자':'지금 틀린 게 시험장에선 맞을 문제야. 한 번 더 돌리자';
@@ -921,12 +943,13 @@ function wrongV(){const w=wrongs(SUB[cur].u.map(x=>x[0])).sort((a,b)=>S.b[b.id].
 /* ───── 타임어택 ───── */
 function taV(){const p=shuf(pool().filter(i=>i.t==='o'));if(p.length<3){go('타임어택','<div class="card">OX 문제가 있는 단원을 골라 줘.</div>',()=>subj(cur));return}
  T={p,i:0,s:0,c:0,left:60,wr:[],n:0};
- go('60초 타임어택',`<div class="ta" id="tl">60</div><p class="sub" style="text-align:center">점수 <b id="ts">0</b> · 콤보 <b id="tc">0</b></p><div class="card"><div class="q" id="tq"></div><div class="ox"><button class="opt" data-a="tox" data-v="1">O</button><button class="opt" data-a="tox" data-v="0">X</button></div><p class="note" id="tf" style="min-height:44px"></p></div>`,()=>subj(cur));
+ go('60초 타임어택',`<div class="ta" id="tl">60</div><p class="sub" style="text-align:center">점수 <b id="ts">0</b> · 콤보 <b id="tc">0</b></p><div class="card" id="tcard"><div class="q" id="tq"></div><div class="ox"><button class="opt" data-a="tox" data-v="1">O</button><button class="opt" data-a="tox" data-v="0">X</button></div><p class="note" id="tf" style="min-height:44px"></p></div>`,()=>subj(cur));
  $('#tq').textContent=T.p[0].q;
  timer=setInterval(()=>{T.left--;const e=$('#tl');if(e)e.textContent=T.left;if(T.left<=0)taEnd()},1000)}
 function tox(v){if(!T||T.left<=0)return;const it=T.p[T.i],ok=(v==='1')===it.v;rec(it,ok);T.n++;
  if(ok){T.c++;T.s+=10+Math.min(T.c,10)*2;$('#tf').textContent='정답! '+(it.x||'')}else{T.c=0;T.wr.push(it);$('#tf').textContent='땡! 정답 '+(it.v?'O':'X')+(it.x?' · '+it.x:'')}
  T.i=(T.i+1)%T.p.length;if(T.i===0)T.p=shuf(T.p);
+ flash($('#tcard'),ok);buzz(ok?10:[50,40,50]);if(ok&&T.c>2&&T.c%3===0)burst($('#tcard'),T.c+' 콤보!',true);
  $('#ts').textContent=T.s;$('#tc').textContent=T.c;$('#tq').textContent=T.p[T.i].q;hud()}
 function taEnd(){clearInterval(timer);timer=null;const best=S.best.ta||0,nb=T.s>best;if(nb)S.best.ta=T.s;save();
  const uw=[...new Set(T.wr)];
@@ -986,18 +1009,26 @@ const A={
  ta:taV,tox:v=>tox(v),
  match:matchMenu,mset:v=>matchStart(+v),
  ml:v=>{MM.sel=+v;matchR()},
- mr:(v,el)=>{if(MM.sel==null)return;if(MM.sel===+v){MM.done.add(+v);MM.sel=null;if(MM.done.size===MM.p.length){S.xp+=Math.max(10,50-MM.miss*10);save()}matchR()}else{MM.miss++;el.classList.add('wrong','shake');setTimeout(matchR,350)}},
+ mr:(v,el)=>{if(MM.sel==null)return;if(MM.sel===+v){MM.done.add(+v);MM.sel=null;burst(el,'');buzz(12);if(MM.done.size===MM.p.length){S.xp+=Math.max(10,50-MM.miss*10);save()}matchR()}else{MM.miss++;el.classList.add('wrong','shake');buzz([50,40,50]);setTimeout(matchR,350)}},
  order:orderMenu,oset:v=>orderStart(+v),
- op:v=>{OO.pick.push(OO.sh[+v]);if(OO.pick.length===OO.s.a.length&&OO.pick.join()===OO.s.a.join()){S.xp+=20;save()}orderR()},
+ op:v=>{OO.pick.push(OO.sh[+v]);if(OO.pick.length===OO.s.a.length&&OO.pick.join()===OO.s.a.join()){S.xp+=20;save()}orderR();if(OO.pick.length===OO.s.a.length)setTimeout(()=>{const f=document.querySelector('.fb');if(f&&f.classList.contains('ok'))burst(f,'+20XP')},30)},
  oreset:()=>{OO.pick=[];orderR()},
  dna:()=>dnaStart('d2r'),dmode:v=>dnaStart(v),
  dk:v=>{if(v==='del')D.in=D.in.slice(0,-1);else if(D.in.length<9)D.in+=v;dnaR()},
- dchk:()=>{const ok=D.in===D.tg;D.res=ok?'ok':'bad';if(ok){D.ok++;S.xp+=15;save()}dnaR()},
+ dchk:()=>{const ok=D.in===D.tg;D.res=ok?'ok':'bad';if(ok){D.ok++;S.xp+=15;save()}dnaR();const f=document.querySelector('.fb');if(f)flash(f.closest('.card'),ok);if(ok&&f)burst(f,'+15XP');buzz(ok?15:[60,50,60])},
  dnext:()=>{D.r++;if(D.r>=10){go('전사 머신 결과',`<div class="hero"><div class="h">${D.ok} / 10</div><p>${D.ok>=9?'전사는 이제 눈 감고도 한다!':'짝꿍표 A→U, T→A, G→C, C→G 한 번 더 보고 재도전'}</p></div><button class="btn r" data-a="dmode" data-v="${D.mode}">다시</button><button class="btn g" data-a="tosubj">모드 고르기로</button>`,()=>subj(cur));return}dnaNew()}
 };
 app.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el||el.disabled)return;const f=A[el.dataset.a];if(f){e.preventDefault();f(el.dataset.v,el)}});
 document.addEventListener('keydown',e=>{if(T&&timer&&(e.key==='o'||e.key==='O'))tox('1');else if(T&&timer&&(e.key==='x'||e.key==='X'))tox('0')});
 home();
+let exitArm=false,exitT=null;
+try{history.replaceState({r:1},'');history.pushState({a:1},'')}catch(e){}
+addEventListener('popstate',()=>{
+ if(back){back();try{history.pushState({a:1},'')}catch(e){}return}
+ if(exitArm){history.back();return}
+ exitArm=true;toast('뒤로 버튼을 한 번 더 누르면 종료돼');clearTimeout(exitT);exitT=setTimeout(()=>{exitArm=false},2000);
+ try{history.pushState({a:1},'')}catch(e){}
+});
 try{if('serviceWorker' in navigator&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
 </script>
